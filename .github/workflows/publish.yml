@@ -1,0 +1,38 @@
+name: Publish to Maven Central
+
+# Maven Central has no token-free trusted publishing yet, so this needs two
+# stored credentials, kept in the `maven-central` environment:
+#   CENTRAL_USERNAME / CENTRAL_TOKEN   a Central Portal user token (central.sonatype.com)
+#   GPG_PRIVATE_KEY / GPG_PASSPHRASE   the key Central requires every artifact be signed with
+# The ai.bugstack namespace is verified once in the Central Portal (a DNS TXT
+# record on bugstack.ai).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: maven-central
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
+      - name: Build, sign and upload
+        run: mvn -B -P release deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
